@@ -899,11 +899,115 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Repair collapses consecutive duplicate state-history entries",
+      "testMappings": [
+        {
+          "file": "rust/fspec-core/tests/repair_work_units.rs",
+          "lines": "276-322",
+          "implMappings": [
+            {
+              "file": "rust/fspec-core/src/commands/repair_work_units.rs",
+              "lines": [
+                139,
+                140,
+                141,
+                142,
+                143,
+                144,
+                145,
+                146,
+                147,
+                148,
+                149,
+                150,
+                151,
+                152,
+                153,
+                154,
+                155,
+                156,
+                157,
+                158,
+                159,
+                160,
+                161,
+                162,
+                163,
+                164,
+                298,
+                299,
+                300,
+                301,
+                302,
+                303,
+                304,
+                305,
+                306,
+                307
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Repair preserves non-consecutive repeats in state history",
+      "testMappings": [
+        {
+          "file": "rust/fspec-core/tests/repair_work_units.rs",
+          "lines": "324-370",
+          "implMappings": [
+            {
+              "file": "rust/fspec-core/src/commands/repair_work_units.rs",
+              "lines": [
+                139,
+                140,
+                141,
+                142,
+                143,
+                144,
+                145,
+                146,
+                147,
+                148,
+                149,
+                150,
+                151,
+                152,
+                153,
+                154,
+                155,
+                156,
+                157,
+                158,
+                159,
+                160,
+                161,
+                162,
+                163,
+                164,
+                298,
+                299,
+                300,
+                301,
+                302,
+                303,
+                304,
+                305,
+                306,
+                307
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "stats": {
-    "totalScenarios": 5,
-    "coveredScenarios": 5,
+    "totalScenarios": 7,
+    "coveredScenarios": 7,
     "coveragePercent": 100,
     "testFiles": [
       "rust/fspec-core/tests/repair_work_units.rs"
@@ -911,6 +1015,6 @@
     "implFiles": [
       "rust/fspec-core/src/commands/repair_work_units.rs"
     ],
-    "totalLinesCovered": 1002
+    "totalLinesCovered": 1168
   }
 }

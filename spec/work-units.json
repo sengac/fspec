@@ -1,6 +1,6 @@
 {
   "meta": {
-    "lastUpdated": "2026-11-09T07:52:20.155Z",
+    "lastUpdated": "2026-12-10T22:15:17.152Z",
     "version": "1.0.0"
   },
   "migrationHistory": [
@@ -26,7 +26,7 @@
     "BLOCK": 12,
     "BRIDGE": 22,
     "BROWSE": 2,
-    "BUG": 721,
+    "BUG": 722,
     "CACHE": 1,
     "CLEAN": 13,
     "CLI": 21,
@@ -2503,7 +2503,8 @@
       "BUG-681",
       "BUG-664",
       "CLEAN-014",
-      "BUG-708"
+      "BUG-708",
+      "BUG-722"
     ],
     "blocked": [
       "QUERY-001",
@@ -303947,6 +303948,98 @@
       "updatedAt": "2026-11-09T07:53:08.597Z",
       "description": "fspec-tui refac019's ordered-contract / rpc_declaration snapshot fails at HEAD. It's missing every RPC method appended since get_work_unit_details: BUG-601, WT-018 and AMGR-023 (e1a34a4f5). Regenerate it and make sure the test fails whenever the wire order changes without a snapshot update. Reported by several helpers on 2026-11-09.",
       "children": []
+    },
+    "BUG-722": {
+      "id": "BUG-722",
+      "title": "update-work-unit-status appends duplicate stateHistory entries on same-status re-fire; repair-work-units cannot collapse existing duplicates",
+      "type": "bug",
+      "status": "done",
+      "createdAt": "2026-12-10T21:38:43.825Z",
+      "updatedAt": "2026-12-10T22:15:17.152Z",
+      "description": "Found in furia-ui (UIRECO-009): the unit reached done once (2026-12-10T21:05:40Z) then gained three identical done stateHistory entries at 21:10:48/54/57 from non-interactive prompt re-fires of the same transition. Root cause in fspec-core: check_transition_gates deliberately skips the transition check when current==target, but apply_status_change (commands/update_work_unit_status/board_state.rs) unconditionally pushes a stateHistory entry, so every idempotent re-fire appends a duplicate. move_state already guards from==to; the history append does not. Existing poisoned histories are permanent: repair-work-units rebuilds states arrays and bidirectional links but has no stateHistory pass. Expected: same-status re-fire succeeds without appending history (WT-018 discard entries exempt); repair-work-units collapses consecutive duplicate entries keeping the first.",
+      "children": [],
+      "stateHistory": [
+        {
+          "state": "specifying",
+          "timestamp": "2026-12-10T21:38:52.545Z",
+          "reason": "Research complete: apply_status_change appends unconditionally while move_state guards from==to; repair-work-units has no stateHistory pass. Specifying duplicate-entry prevention + repair collapse."
+        },
+        {
+          "state": "testing",
+          "timestamp": "2026-12-10T21:40:00.254Z",
+          "reason": "Scenarios added to update-work-unit-status-rust-port.feature and port-repair-work-units-command-to-rust.feature (tagged @BUG-722), formatted and validated. Writing failing core tests first (ACDD)."
+        },
+        {
+          "state": "implementing",
+          "timestamp": "2026-12-10T21:42:27.417Z",
+          "reason": "Red confirmed: refiring_current_status (3 entries, want 2), refiring_blocked (2 entries, want 1), repair_collapses (unchanged history) fail; non-consecutive guard test green. Implementing board_state guard + repair Pass 3."
+        },
+        {
+          "state": "validating",
+          "timestamp": "2026-12-10T22:15:05.689Z",
+          "reason": "Implementation complete: board_state same-status guard (WT-018 exempt) + repair Pass 3 collapse. Gates run: cargo test core update_work_unit_status 46/46, repair_work_units 8/8, wt018 1/1, discard unit 1/1, clippy -p codelet-fspec-core --tests clean, cargo fmt clean. Coverage linked for all 4 new scenarios (test+impl lines)."
+        },
+        {
+          "state": "done",
+          "timestamp": "2026-12-10T22:15:17.152Z",
+          "reason": "All gates green: scoped cargo tests pass (46+8+1+1), clippy clean, fmt clean, coverage 100% linked for the 4 BUG-722 scenarios in both features, features validate. Release build + furia-ui heal follow as deployment steps."
+        }
+      ],
+      "rules": [
+        {
+          "id": 0,
+          "text": "Re-firing update-work-unit-status with the work unit's current status succeeds but appends no stateHistory entry and leaves the states arrays unchanged (idempotent transition); the entry recorded when the status was first entered remains the last entry",
+          "deleted": false,
+          "createdAt": "2026-12-10T21:38:56.357Z"
+        },
+        {
+          "id": 1,
+          "text": "A same-status re-fire to blocked with a new blockedReason updates the blockedReason field but still appends no stateHistory entry",
+          "deleted": false,
+          "createdAt": "2026-12-10T21:38:56.649Z"
+        },
+        {
+          "id": 2,
+          "text": "WT-018 discard transitions still record their discard stateHistory entry even when the restored status equals the current status",
+          "deleted": false,
+          "createdAt": "2026-12-10T21:38:56.876Z"
+        },
+        {
+          "id": 3,
+          "text": "repair-work-units collapses consecutive duplicate stateHistory entries (same state as the immediately preceding kept entry), keeping the first occurrence, reports one repair message per affected work unit, and preserves non-consecutive repeats of a state",
+          "deleted": false,
+          "createdAt": "2026-12-10T21:38:57.080Z"
+        }
+      ],
+      "nextRuleId": 4,
+      "examples": [
+        {
+          "id": 0,
+          "text": "AUTH-001 is done with stateHistory [testing, done]; dispatching update-work-unit-status to done again succeeds and stateHistory is unchanged afterwards (still 2 entries, original done timestamp kept)",
+          "deleted": false,
+          "createdAt": "2026-12-10T21:39:01.619Z"
+        },
+        {
+          "id": 1,
+          "text": "AUTH-001 is blocked with blockedReason 'waiting on X'; re-dispatching blocked with blockedReason 'waiting on Y' updates blockedReason to 'waiting on Y' and appends no stateHistory entry",
+          "deleted": false,
+          "createdAt": "2026-12-10T21:39:01.751Z"
+        },
+        {
+          "id": 2,
+          "text": "AUTH-001 has stateHistory [specifying, testing, done, done, done] with consecutive done entries; repair-work-units leaves [specifying, testing, done] and its repairs array names AUTH-001",
+          "deleted": false,
+          "createdAt": "2026-12-10T21:39:01.932Z"
+        },
+        {
+          "id": 3,
+          "text": "AUTH-001 has stateHistory [testing, specifying, testing] from backward moves; repair-work-units leaves it untouched and reports no history repair for AUTH-001",
+          "deleted": false,
+          "createdAt": "2026-12-10T21:39:02.122Z"
+        }
+      ],
+      "nextExampleId": 4,
+      "estimate": 2
     }
   }
 }

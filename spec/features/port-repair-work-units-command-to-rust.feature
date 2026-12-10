@@ -4,6 +4,7 @@
 @work-management
 @cli
 @RPC-284
+@BUG-722
 Feature: Port repair-work-units command to Rust
   """
   Core impl signature: pub async fn run(args_json: &str, project_root: &Path) -> Result<String, FspecCoreError> in rust/fspec-core/src/commands/repair_work_units.rs (replaces NotYetPorted stub).
@@ -67,3 +68,15 @@ Feature: Port repair-work-units command to Rust
     When I inspect rust/fspec-core/src/commands/repair_work_units.rs
     Then the source references the shared io helpers
     Then the source is no longer a NotYetPorted stub
+
+  Scenario: Repair collapses consecutive duplicate state-history entries
+    Given AUTH-001 has status done and stateHistory entries specifying, testing, done, done, done
+    When I dispatch repair-work-units
+    Then stateHistory for AUTH-001 is specifying, testing, done
+    And the repairs array contains "Collapsed 2 duplicate stateHistory entries for AUTH-001"
+
+  Scenario: Repair preserves non-consecutive repeats in state history
+    Given AUTH-001 has status testing and stateHistory entries testing, specifying, testing
+    When I dispatch repair-work-units
+    Then stateHistory for AUTH-001 is unchanged
+    And no repair message mentions stateHistory

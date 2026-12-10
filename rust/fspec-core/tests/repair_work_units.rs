@@ -272,3 +272,99 @@ fn shared_infrastructure_is_reused_without_duplication() {
         "repair_work_units.rs must no longer be a NotYetPorted stub"
     );
 }
+
+#[test]
+fn repair_collapses_consecutive_duplicate_state_history_entries() {
+    // Scenario: Repair collapses consecutive duplicate state-history entries
+
+    // @step Given AUTH-001 has status done and stateHistory entries specifying, testing, done, done, done
+    let tmp = TempDir::new().expect("tempdir");
+    let body = r#"{
+  "workUnits": {
+    "AUTH-001": { "id": "AUTH-001", "title": "A1", "status": "done", "createdAt": "2026-06-01T00:00:00.000Z", "updatedAt": "2026-06-01T00:00:00.000Z", "stateHistory": [
+      { "state": "specifying", "timestamp": "2026-06-01T00:00:00.000Z" },
+      { "state": "testing", "timestamp": "2026-06-01T01:00:00.000Z" },
+      { "state": "done", "timestamp": "2026-06-01T02:00:00.000Z" },
+      { "state": "done", "timestamp": "2026-06-01T02:01:00.000Z" },
+      { "state": "done", "timestamp": "2026-06-01T02:02:00.000Z" }
+    ] }
+  },
+  "states": { "backlog": [], "specifying": [], "testing": [], "implementing": [], "validating": [], "done": ["AUTH-001"], "blocked": [] }
+}"#;
+    write_work_units(tmp.path(), body);
+
+    // @step When I dispatch repair-work-units
+    let result = dispatch_command(req(tmp.path(), json!({})));
+    assert!(result.success, "expected success=true; got {result:?}");
+    let data = parse_data(&result.data);
+
+    // @step Then stateHistory for AUTH-001 is specifying, testing, done
+    let disk = on_disk(tmp.path());
+    let history = disk["workUnits"]["AUTH-001"]["stateHistory"]
+        .as_array()
+        .expect("stateHistory array");
+    let states: Vec<&str> = history.iter().filter_map(|h| h["state"].as_str()).collect();
+    assert_eq!(states, vec!["specifying", "testing", "done"]);
+    assert_eq!(
+        history[2]["timestamp"].as_str(),
+        Some("2026-06-01T02:00:00.000Z"),
+        "the first done entry is kept"
+    );
+
+    // @step And the repairs array contains "Collapsed 2 duplicate stateHistory entries for AUTH-001"
+    assert!(
+        repairs_contains(
+            &data,
+            "Collapsed 2 duplicate stateHistory entries for AUTH-001"
+        ),
+        "repairs must contain the collapse message; got: {data:?}"
+    );
+}
+
+#[test]
+fn repair_preserves_non_consecutive_repeats_in_state_history() {
+    // Scenario: Repair preserves non-consecutive repeats in state history
+
+    // @step Given AUTH-001 has status testing and stateHistory entries testing, specifying, testing
+    let tmp = TempDir::new().expect("tempdir");
+    let body = r#"{
+  "workUnits": {
+    "AUTH-001": { "id": "AUTH-001", "title": "A1", "status": "testing", "createdAt": "2026-06-01T00:00:00.000Z", "updatedAt": "2026-06-01T00:00:00.000Z", "stateHistory": [
+      { "state": "testing", "timestamp": "2026-06-01T00:00:00.000Z" },
+      { "state": "specifying", "timestamp": "2026-06-01T01:00:00.000Z" },
+      { "state": "testing", "timestamp": "2026-06-01T02:00:00.000Z" }
+    ] }
+  },
+  "states": { "backlog": [], "specifying": [], "testing": ["AUTH-001"], "implementing": [], "validating": [], "done": [], "blocked": [] }
+}"#;
+    write_work_units(tmp.path(), body);
+
+    // @step When I dispatch repair-work-units
+    let result = dispatch_command(req(tmp.path(), json!({})));
+    assert!(result.success, "expected success=true; got {result:?}");
+    let data = parse_data(&result.data);
+
+    // @step Then stateHistory for AUTH-001 is unchanged
+    let disk = on_disk(tmp.path());
+    let states: Vec<&str> = disk["workUnits"]["AUTH-001"]["stateHistory"]
+        .as_array()
+        .expect("stateHistory array")
+        .iter()
+        .filter_map(|h| h["state"].as_str())
+        .collect();
+    assert_eq!(states, vec!["testing", "specifying", "testing"]);
+
+    // @step And no repair message mentions stateHistory
+    let mentions = data["repairs"]
+        .as_array()
+        .map(|arr| {
+            arr.iter()
+                .filter_map(Value::as_str)
+                .any(|m| m.contains("stateHistory"))
+        })
+        .unwrap_or(false);
+    assert!(
+        !mentions,
+        "no repair message may mention stateHistory; got: {data:?}"
+    );
+}

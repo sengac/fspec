@@ -4,6 +4,7 @@
 @cli
 @wip
 @RPC-319
+@BUG-722
 Feature: Port update-work-unit-status command to Rust
   """
   RPC-319 is the largest port (1404 LOC). Rust impl reuses: codelet_git ghost_commit checkpoint primitives (RPC-202/203/288), the ported hooks executor, configure-tools test/quality command checks, compact-work-unit, and io::gherkin for scenario/prefill detection. IPC is a no-op. Must stay synchronous (poll_sync_future) — use blocking std + git2/gitoxide, no real tokio .await. Files: core commands/update_work_unit_status.rs (rewrite stub to 2-arg), bridge fspec/src/update_work_unit_status.rs, help config, cli + dispatcher tests. Supervisor wires canonical/dispatch/main/mod.
@@ -386,3 +387,18 @@ Feature: Port update-work-unit-status command to Rust
     When the dispatcher runs update-work-unit-status for "AUTH-001" with status "implementing" and skipTemporalValidation true
     Then the command succeeds
     And no checkpoint ref exists for "AUTH-001"
+
+  Scenario: Re-firing the current status appends no duplicate state-history entry
+    Given a work unit "AUTH-001" exists with status "done" and stateHistory entries for "testing" then "done"
+    When the dispatcher runs update-work-unit-status for "AUTH-001" with status "done"
+    Then the command succeeds
+    And the work unit status remains "done"
+    And stateHistory for "AUTH-001" still has exactly 2 entries with the original timestamps
+    And "AUTH-001" appears exactly once in states.done
+
+  Scenario: Re-firing blocked with a new blockedReason updates the field without appending history
+    Given a work unit "AUTH-001" exists with status "blocked" and blockedReason "waiting on X" and one stateHistory entry for "blocked"
+    When the dispatcher runs update-work-unit-status for "AUTH-001" with status "blocked" and blockedReason "waiting on Y"
+    Then the command succeeds
+    And blockedReason for "AUTH-001" is "waiting on Y"
+    And stateHistory for "AUTH-001" still has exactly 1 entry

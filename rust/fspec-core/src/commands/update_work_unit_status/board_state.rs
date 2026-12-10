@@ -98,6 +98,11 @@ pub(super) fn apply_status_change(
             "expected an array",
         ));
     }
+    // BUG-722: capture same-status before overwriting — an idempotent
+    // re-fire of the current status must not append a duplicate history
+    // entry (the entry from first entering the status stands). A WT-018
+    // discard always records its entry, even to the same status.
+    let already_in_status = wu.status == parsed;
     wu.status = parsed;
     wu.updated_at = now.to_string();
 
@@ -107,6 +112,10 @@ pub(super) fn apply_status_change(
         }
     } else {
         wu.extra.remove("blockedReason");
+    }
+
+    if already_in_status && discard_of.is_none() {
+        return Ok(());
     }
 
     let mut entry = serde_json::Map::new();

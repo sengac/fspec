@@ -2070,3 +2070,103 @@ fn a_clean_working_directory_does_not_create_an_automatic_checkpoint() {
         Vec::<String>::new()
     );
 }
+
+#[test]
+fn refiring_current_status_appends_no_duplicate_state_history_entry() {
+    // Scenario: Re-firing the current status appends no duplicate state-history entry
+
+    // @step Given a work unit "AUTH-001" exists with status "done" and stateHistory entries for "testing" then "done"
+    let tmp = TempDir::new().expect("tempdir");
+    write_work_units(
+        tmp.path(),
+        &doc(
+            "AUTH-001",
+            "done",
+            r#""stateHistory": [{ "state": "testing", "timestamp": "2026-06-01T00:00:00.000Z" }, { "state": "done", "timestamp": "2026-06-01T01:00:00.000Z" }]"#,
+        ),
+    );
+
+    // @step When the dispatcher runs update-work-unit-status for "AUTH-001" with status "done"
+    let result = dispatch_command(req(
+        tmp.path(),
+        json!({"workUnitId": "AUTH-001", "status": "done"}),
+    ));
+
+    // @step Then the command succeeds
+    assert!(result.success, "expected success=true; got {result:?}");
+
+    // @step And the work unit status remains "done"
+    let data = read_work_units(tmp.path());
+    assert_eq!(status_of(&data, "AUTH-001"), "done");
+
+    // @step And stateHistory for "AUTH-001" still has exactly 2 entries with the original timestamps
+    let history = data["workUnits"]["AUTH-001"]["stateHistory"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(
+        history.len(),
+        2,
+        "history must not gain a duplicate done entry; got {history:?}"
+    );
+    assert_eq!(
+        history[1]["timestamp"].as_str(),
+        Some("2026-06-01T01:00:00.000Z")
+    );
+
+    // @step And "AUTH-001" appears exactly once in states.done
+    let done_ids = data["states"]["done"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(
+        done_ids
+            .iter()
+            .filter(|v| v.as_str() == Some("AUTH-001"))
+            .count(),
+        1
+    );
+}
+
+#[test]
+fn refiring_blocked_with_new_reason_updates_field_without_appending_history() {
+    // Scenario: Re-firing blocked with a new blockedReason updates the field without appending history
+
+    // @step Given a work unit "AUTH-001" exists with status "blocked" and blockedReason "waiting on X" and one stateHistory entry for "blocked"
+    let tmp = TempDir::new().expect("tempdir");
+    write_work_units(
+        tmp.path(),
+        &doc(
+            "AUTH-001",
+            "blocked",
+            r#""blockedReason": "waiting on X", "stateHistory": [{ "state": "blocked", "timestamp": "2026-06-01T00:00:00.000Z", "reason": "waiting on X" }]"#,
+        ),
+    );
+
+    // @step When the dispatcher runs update-work-unit-status for "AUTH-001" with status "blocked" and blockedReason "waiting on Y"
+    let result = dispatch_command(req(
+        tmp.path(),
+        json!({"workUnitId": "AUTH-001", "status": "blocked", "blockedReason": "waiting on Y"}),
+    ));
+
+    // @step Then the command succeeds
+    assert!(result.success, "expected success=true; got {result:?}");
+
+    // @step And blockedReason for "AUTH-001" is "waiting on Y"
+    let data = read_work_units(tmp.path());
+    assert_eq!(
+        data["workUnits"]["AUTH-001"]["blockedReason"].as_str(),
+        Some("waiting on Y")
+    );
+
+    // @step And stateHistory for "AUTH-001" still has exactly 1 entry
+    let history = data["workUnits"]["AUTH-001"]["stateHistory"]
+        .as_array()
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(
+        history.len(),
+        1,
+        "history must not gain an entry on same-status re-fire; got {history:?}"
+    );
+}

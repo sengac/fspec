@@ -8,6 +8,10 @@
 //!   2. Repairs bidirectional dependency links — for `blocks` / `blockedBy` /
 //!      `relatesTo`, the reverse link is added to the target work unit when
 //!      the target exists and the reverse link is missing.
+//!   3. Collapses consecutive duplicate `stateHistory` entries (BUG-722) —
+//!      an entry whose `state` equals the immediately preceding kept entry
+//!      is dropped, keeping the first occurrence; one repair message per
+//!      affected work unit. Non-consecutive repeats are preserved.
 //!
 //! Reuses existing shared infrastructure:
 //! * [`crate::io::ensure::ensure_work_units_file`] — auto-create + load.
@@ -125,6 +129,38 @@ fn read_string_array(extra: &serde_json::Map<String, Value>, key: &str) -> Vec<S
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// Collapse consecutive entries in the unit's `stateHistory` whose `state`
+/// repeats the immediately preceding kept entry's state, keeping the first
+/// occurrence (BUG-722). Entries without a string `state` are never treated
+/// as duplicates, and a non-array history is left untouched. Returns the
+/// number of entries removed.
+fn collapse_duplicate_history(wu: &mut crate::types::work_unit::WorkUnit) -> usize {
+    let Some(history) = wu
+        .extra
+        .get_mut("stateHistory")
+        .and_then(Value::as_array_mut)
+    else {
+        return 0;
+    };
+    let original_len = history.len();
+    let mut kept: Vec<Value> = Vec::with_capacity(original_len);
+    for entry in history.drain(..) {
+        let duplicate = matches!(
+            (
+                kept.last().and_then(|e| e.get("state")).and_then(Value::as_str),
+                entry.get("state").and_then(Value::as_str)
+            ),
+            (Some(previous), Some(current)) if previous == current
+        );
+        if !duplicate {
+            kept.push(entry);
+        }
+    }
+    let collapsed = original_len - kept.len();
+    *history = kept;
+    collapsed
 }
 
 /// Dispatcher entry point.
@@ -256,6 +292,16 @@ pub async fn run(args_json: &str, project_root: &Path) -> Result<String, FspecCo
                 arr.push(Value::String(reverse_value));
                 repairs.push(message);
             }
+        }
+    }
+
+    // ── Pass 3: collapse consecutive duplicate stateHistory entries (BUG-722) ──
+    for (id, wu) in data.work_units.iter_mut() {
+        let collapsed = collapse_duplicate_history(wu);
+        if collapsed > 0 {
+            repairs.push(format!(
+                "Collapsed {collapsed} duplicate stateHistory entries for {id}"
+            ));
         }
     }
 

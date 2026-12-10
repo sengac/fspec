@@ -2562,11 +2562,81 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Re-firing the current status appends no duplicate state-history entry",
+      "testMappings": [
+        {
+          "file": "rust/fspec-core/tests/update_work_unit_status.rs",
+          "lines": "2074-2129",
+          "implMappings": [
+            {
+              "file": "rust/fspec-core/src/commands/update_work_unit_status/board_state.rs",
+              "lines": [
+                101,
+                102,
+                103,
+                104,
+                105,
+                106,
+                107,
+                108,
+                109,
+                110,
+                111,
+                112,
+                113,
+                114,
+                115,
+                116,
+                117,
+                118,
+                119
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Re-firing blocked with a new blockedReason updates the field without appending history",
+      "testMappings": [
+        {
+          "file": "rust/fspec-core/tests/update_work_unit_status.rs",
+          "lines": "2131-2172",
+          "implMappings": [
+            {
+              "file": "rust/fspec-core/src/commands/update_work_unit_status/board_state.rs",
+              "lines": [
+                101,
+                102,
+                103,
+                104,
+                105,
+                106,
+                107,
+                108,
+                109,
+                110,
+                111,
+                112,
+                113,
+                114,
+                115,
+                116,
+                117,
+                118,
+                119
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "stats": {
-    "totalScenarios": 44,
-    "coveredScenarios": 44,
+    "totalScenarios": 46,
+    "coveredScenarios": 46,
     "coveragePercent": 100,
     "testFiles": [
       "rust/fspec-core/tests/update_work_unit_status.rs"
@@ -2583,6 +2653,6 @@
       "rust/fspec-core/src/command_hooks/virtual_hooks.rs",
       "rust/fspec-core/src/commands/update_work_unit_status/checkpoints.rs"
     ],
-    "totalLinesCovered": 3328
+    "totalLinesCovered": 3464
   }
 }
