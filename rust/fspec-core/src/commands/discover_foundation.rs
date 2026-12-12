@@ -366,8 +366,8 @@ Then re-run: fspec discover-foundation --finalize"
         }));
     }
 
-    // 3. Write final foundation.json (2-space indent, no trailing newline =
-    //    JSON.stringify(...,null,2) parity).
+    // 3. Write final foundation.json (2-space indent, single trailing
+    //    newline).
     if let Some(parent) = final_path.parent() {
         std::fs::create_dir_all(parent).map_err(|source| FspecCoreError::Io {
             command: "discover-foundation",

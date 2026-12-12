@@ -195,8 +195,8 @@ pub async fn run(args_json: &str, project_root: &Path) -> Result<String, FspecCo
     // clone here is required.
     data.schedules.insert(args.name, entry.clone());
 
-    // ── Single atomic write (NO trailing newline; parity with TS
-    //    fileManager.transaction → JSON.stringify(data, null, 2)). ─────────
+    // ── Single atomic write (single trailing newline, as every spec
+    //    state file carries one). ─────────────────────────────────────────
     write_json_atomic(&path, &data)?;
 
     let result = AddScheduleResult {

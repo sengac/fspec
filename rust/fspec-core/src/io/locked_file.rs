@@ -6,8 +6,9 @@
 //! - `read_or_init_json` — reads the file if it exists, otherwise writes the
 //!   supplied default (under the lock, re-checking existence) and returns it.
 //! - `write_json_atomic` — serializes a value with 2-space indentation
-//!   (matching the TS `JSON.stringify(value, null, 2)` output) and replaces
-//!   the file atomically.
+//!   (matching the TS `JSON.stringify(value, null, 2)` output), ends the
+//!   document with a single trailing newline, and replaces the file
+//!   atomically.
 //!
 //! BUG-477 (spec/features/concurrent-commands-never-corrupt-spec-json-files.feature):
 //! every write of a spec state file (a file directly in `spec/`) holds the
@@ -52,7 +53,7 @@ where
     if let Some(value) = read_existing(path, file_label)? {
         return Ok(value);
     }
-    write_json_atomic_inner(path, default, false, true)?;
+    write_json_atomic_inner(path, default, true)?;
 
     // Re-read so any downstream serializer differences are visible to the
     // caller. (Cheap: we just wrote the file ourselves.)
@@ -88,18 +89,19 @@ fn read_existing<T: DeserializeOwned>(
         .map_err(|e| crate::io::json_error::parse_json_diagnostic(file_label, &raw, &e))
 }
 
-/// Atomically write `value` as pretty-printed JSON (2-space indent) to `path`.
+/// Atomically write `value` as pretty-printed JSON (2-space indent) with a
+/// single trailing newline to `path`.
 ///
 /// Holds the spec lock when `path` is a spec state file and replaces the
 /// file atomically (see the module docs).
 pub fn write_json_atomic<T: Serialize>(path: &Path, value: &T) -> Result<(), FspecCoreError> {
-    write_json_atomic_inner(path, value, false, false)
+    write_json_atomic_inner(path, value, false)
 }
 
 /// WT-018: the board's own write, used only by
 /// [`crate::io::board::write_work_units`].
 pub(crate) fn write_board_json<T: Serialize>(path: &Path, value: &T) -> Result<(), FspecCoreError> {
-    write_json_atomic_inner(path, value, false, true)
+    write_json_atomic_inner(path, value, true)
 }
 
 /// WT-018: `spec/work-units.json` is written only through
@@ -125,27 +127,9 @@ fn refuse_board(path: &Path) -> Result<(), FspecCoreError> {
     Ok(())
 }
 
-/// Atomically write `value` as pretty-printed JSON (2-space indent) **with a
-/// single trailing newline** to `path`.
-///
-/// This matches the TS foundation-mutation commands that write
-/// `JSON.stringify(foundation, null, 2) + '\n'` (e.g. `add-capability`,
-/// `remove-capability`, `add-persona`, `remove-persona`). The plain
-/// [`write_json_atomic`] omits the trailing newline for byte-exact parity with
-/// `JSON.stringify(...)` callers (`work-units.json`, the `FileManager`
-/// eventStorm commands, etc.). Use this variant ONLY where the TS source
-/// explicitly appends `'\n'`.
-pub fn write_json_atomic_trailing_newline<T: Serialize>(
-    path: &Path,
-    value: &T,
-) -> Result<(), FspecCoreError> {
-    write_json_atomic_inner(path, value, true, false)
-}
-
 fn write_json_atomic_inner<T: Serialize>(
     path: &Path,
     value: &T,
-    trailing_newline: bool,
     board_writer: bool,
 ) -> Result<(), FspecCoreError> {
     if !board_writer {
@@ -156,13 +140,12 @@ fn write_json_atomic_inner<T: Serialize>(
             command: "write_json_atomic",
             reason: format!("failed to serialize JSON: {e}"),
         })?;
-    // Parity with TS `JSON.stringify(data, null, 2)`+`writeFile`: NO
-    // trailing newline by default. Adding a final `\n` would diverge from
-    // the byte-exact TS output for every command that writes through this
-    // helper (`spec/work-units.json`, `spec/prefixes.json`,
-    // `spec/epics.json`, `spec/tags.json`). The `trailing_newline` flag is
-    // set ONLY for TS foundation commands that append `'\n'` explicitly.
-    if trailing_newline {
+    // Every document written through this helper is a text file in a git
+    // worktree, and the platform's pre-commit hooks (`end-of-file-fixer` in
+    // pre-commit-hooks / prek) require exactly one newline at end of file.
+    // Omitting it left spec/*.json dirty after every command, so the hook
+    // rewrote the file on the next commit. End the document with one newline.
+    if !serialized.ends_with('\n') {
         serialized.push('\n');
     }
     replace_bytes(path, serialized.as_bytes())
@@ -237,6 +220,28 @@ mod tests {
             );
         }
         assert!(!board.exists());
+    }
+
+    #[test]
+    fn written_json_ends_with_exactly_one_newline() {
+        let tmp = TempDir::new().unwrap();
+        let plain = tmp.path().join("spec/state.json");
+        let board = tmp.path().join("spec/work-units.json");
+        let value = Sample {
+            name: "newline".into(),
+            count: 2,
+        };
+        write_json_atomic(&plain, &value).unwrap();
+        write_board_json(&board, &value).unwrap();
+        for path in [plain, board] {
+            let raw = std::fs::read_to_string(&path).unwrap();
+            assert!(
+                raw.ends_with("}\n"),
+                "{} must end with exactly one newline, got tail {:?}",
+                path.display(),
+                &raw[raw.len().saturating_sub(4)..]
+            );
+        }
     }
 
     #[test]

@@ -34,7 +34,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::error::FspecCoreError;
-use crate::io::locked_file::write_json_atomic_trailing_newline;
+use crate::io::locked_file::write_json_atomic;
 
 const COMMAND: &str = "remove-capability";
 
@@ -172,7 +172,7 @@ pub async fn run(args_json: &str, project_root: &Path) -> Result<String, FspecCo
     // [5] Remove the first match and write.
     caps.remove(index);
 
-    write_json_atomic_trailing_newline(&target_path, &data)?;
+    write_json_atomic(&target_path, &data)?;
 
     // DISC-003 rule 4: universal progress trailer on the success envelope.
     let next_steps = crate::foundation::guidance::draft_trailer(&data);

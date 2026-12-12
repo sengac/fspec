@@ -92,8 +92,8 @@ pub async fn run(args_json: &str, project_root: &Path) -> Result<String, FspecCo
     // shift_remove preserves the insertion order of the surviving schedules.
     data.schedules.shift_remove(&args.name);
 
-    // Single atomic write (NO trailing newline; parity with TS
-    // fileManager.transaction → JSON.stringify(data, null, 2)).
+    // Single atomic write (single trailing newline, as every spec state
+    // file carries one).
     write_json_atomic(&path, &data)?;
 
     let result = RemoveScheduleResult { success: true };

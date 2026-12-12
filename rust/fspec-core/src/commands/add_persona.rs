@@ -21,9 +21,8 @@
 //!    suppresses the clear.
 //! 5. **Append**: push `{ name, description, goals }` (goals defaults to `[]`).
 //! 6. **Write**: serialise with 2-space indent + a single trailing newline via
-//!    [`write_json_atomic_trailing_newline`] (TS writes
-//!    `JSON.stringify(foundation, null, 2) + '\n'`). Unknown top-level fields
-//!    are preserved byte-for-byte (full-document round-trip as `Value`).
+//!    [`write_json_atomic`]. Unknown top-level fields are preserved
+//!    byte-for-byte (full-document round-trip as `Value`).
 //!
 //! ## Two-front-doors
 //!
@@ -38,7 +37,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::error::FspecCoreError;
-use crate::io::locked_file::write_json_atomic_trailing_newline;
+use crate::io::locked_file::write_json_atomic;
 
 /// CLI arguments accepted by `add-persona`. Mirrors the TS positional
 /// `<name> <description>` + repeatable `--goal` option.
@@ -173,7 +172,7 @@ pub async fn run(args_json: &str, project_root: &Path) -> Result<String, FspecCo
     personas.push(Value::Object(persona_obj));
 
     // Atomic write with trailing newline (TS appends `'\n'`).
-    write_json_atomic_trailing_newline(&target_path, &foundation)?;
+    write_json_atomic(&target_path, &foundation)?;
 
     // DISC-003 rule 4: universal progress trailer on the success envelope.
     let next_steps = crate::foundation::guidance::draft_trailer(&foundation);

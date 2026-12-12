@@ -302,7 +302,7 @@ pub async fn run(args_json: &str, project_root: &Path) -> Result<String, FspecCo
     // ---- 9. Recalculate stats (LOCAL update_stats) ----
     update_stats(&mut coverage);
 
-    // ---- 10. Atomic write-back (2-space JSON, no trailing newline) ----
+    // ---- 10. Atomic write-back (2-space JSON, single trailing newline) ----
     write_json_atomic(coverage_path, &coverage)?;
 
     // ---- 11. Build the envelope ----

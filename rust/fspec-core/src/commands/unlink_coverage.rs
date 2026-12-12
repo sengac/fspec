@@ -19,7 +19,8 @@
 //! ## Byte-parity strategy
 //!
 //! The TS implementation mutates the parsed JSON object in place and writes it
-//! back with `JSON.stringify(data, null, 2)` (no trailing newline), preserving
+//! back with `JSON.stringify(data, null, 2)` plus a single trailing newline,
+//! preserving
 //! the original top-level key ORDER (the TS `Object.assign(fileData, coverage)`
 //! overwrites existing keys without reordering). To match that byte-for-byte we
 //! operate directly on a `serde_json::Value` (the workspace enables

@@ -19,8 +19,8 @@
 //! 5. **Match**: remove the FIRST matching entry only (TS `findIndex` +
 //!    `splice(index, 1)`).
 //! 6. **Write**: 2-space indent + single trailing newline via
-//!    [`write_json_atomic_trailing_newline`] (TS appends `'\n'`); unknown
-//!    top-level fields preserved (full-document round-trip as `Value`).
+//!    [`write_json_atomic`]; unknown top-level fields preserved
+//!    (full-document round-trip as `Value`).
 //!
 //! ## Two-front-doors
 //!
@@ -35,7 +35,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use crate::error::FspecCoreError;
-use crate::io::locked_file::write_json_atomic_trailing_newline;
+use crate::io::locked_file::write_json_atomic;
 
 /// CLI arguments accepted by `remove-persona`. Mirrors the TS positional
 /// `<name>`.
@@ -135,7 +135,7 @@ pub async fn run(args_json: &str, project_root: &Path) -> Result<String, FspecCo
     personas.remove(index);
 
     // Atomic write with trailing newline (TS appends `'\n'`).
-    write_json_atomic_trailing_newline(&target_path, &foundation)?;
+    write_json_atomic(&target_path, &foundation)?;
 
     // DISC-003 rule 4: universal progress trailer on the success envelope.
     let next_steps = crate::foundation::guidance::draft_trailer(&foundation);

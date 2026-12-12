@@ -123,7 +123,7 @@ pub async fn run(args_json: &str, project_root: &Path) -> Result<String, FspecCo
         })?;
     obj.insert("status".to_string(), Value::String("active".to_string()));
 
-    // Single atomic write (no trailing newline).
+    // Single atomic write (with a trailing newline).
     write_json_atomic(&path, &data)?;
 
     let result = json!({

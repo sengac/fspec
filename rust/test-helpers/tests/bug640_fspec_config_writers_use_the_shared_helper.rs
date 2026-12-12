@@ -16,11 +16,10 @@ use syn::visit::Visit;
 
 const CONFIG_FILE: &str = "fspec-config.json";
 const HELPER: &str = "common/src/fspec_config.rs";
-const WRITERS: [&str; 4] = [
+const WRITERS: [&str; 3] = [
     "write_bytes_atomic",
     "write_json_atomic",
     "replace_file_atomically",
-    "write_json_atomic_trailing_newline",
 ];
 
 fn workspace_root() -> PathBuf {

@@ -200,7 +200,7 @@ mod tests {
                 let text = std::fs::read_to_string(&path).unwrap();
                 for name in binding.captures_iter(&text).map(|c| c[1].to_string()) {
                     let write = regex::Regex::new(&format!(
-                        r"(write_json_atomic|write_json_atomic_trailing_newline|write_bytes_atomic)\(&?{name}\b"
+                        r"(write_json_atomic|write_bytes_atomic)\(&?{name}\b"
                     ))
                     .unwrap();
                     if write.is_match(&text) {
