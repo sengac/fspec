@@ -35,9 +35,7 @@ pub(crate) fn ensure_index_not_truncated(path: &Path, hash: gix::hash::Kind) -> 
 
 /// The repository's index, or an empty one when it has no index file
 /// (BUG-637), after the BUG-696 length check.
-pub(crate) fn index_or_empty(
-    repo: &gix::Repository,
-) -> Result<gix::worktree::Index> {
+pub(crate) fn index_or_empty(repo: &gix::Repository) -> Result<gix::worktree::Index> {
     ensure_index_not_truncated(&repo.index_path(), repo.object_hash())?;
     repo.index_or_empty()
         .map_err(|e| GitError::Status(e.to_string()))
